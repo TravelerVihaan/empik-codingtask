@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: codingtask
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:mydatabase}
+    username: ${DB_USER:myuser}
+    password: ${DB_PASSWORD:secret}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: false
+
+  cloud:
+    openfeign:
+      client:
+        config:
+          ip-api-client:
+            connect-timeout: 1500
+            read-timeout: 1500
+
+  cache:
+    type: caffeine
+    cache-names: ipCountryCode
+    caffeine:
+      spec: maximumSize=10000,expireAfterWrite=12h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Enable only health and prometheus endpoints
+        include: health,prometheus
+  endpoint:
+    # Disable all sensitive endpoints by default
+    beans:
+      enabled: false
+    configprops:
+      enabled: false
+    env:
+      enabled: false
+    mappings:
+      enabled: false
+    threaddump:
+      enabled: false
+    heapdump:
+      enabled: false
+    # Keep health and prometheus enabled
+    health:
+      enabled: true
+      show-details: when-authorized
+    prometheus:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+geolocation:
+  base-url: http://ip-api.com
+
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      geolocation:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - feign.FeignException.FeignServerException
+          - feign.RetryableException
+        ignore-exceptions:
+          # Rate-limit exceptions must not count as CB failures nor trigger the fallback
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+  ratelimiter:
+    instances:
+      geolocation:
+        # 45 requests per 60-second window — matches the ip-api.com documented limit
+        limit-for-period: 45
+        limit-refresh-period: 60s
+        timeout-duration: 0s
+  retry:
+    instances:
+      optimistic-locking-retry:
+        max-attempts: 3
+        wait-duration: 50ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.orm.ObjectOptimisticLockingFailureException
+

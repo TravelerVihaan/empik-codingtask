@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: V001__initial_schema
+      author: biel
+      changes:
+        - sqlFile:
+            path: db/changelog/migrations/V001__initial_schema.sql
+            relativeToChangelogFile: false
